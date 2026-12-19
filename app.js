@@ -24,6 +24,8 @@ const state = {
   lessons: [],
   mistakes: [],
   activeLesson: null,
+  slideIndex: 0,
+  autoPlaying: false,
   quizIndex: 0,
   quizAnswered: false,
   ai: loadAISettings(),
@@ -36,7 +38,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 2800);
 }
 
 function escapeHtml(str) {
@@ -113,14 +115,14 @@ function renderSyllabus() {
     };
   });
 
-  $('track-title').textContent = `${track.name} · 科目`;
+  $('track-title').textContent = `${track.name} · 科目选择`;
   $('track-subtitle').textContent = track.subtitle;
   $('subject-desc').textContent = subject.description;
 
   $('subject-grid').innerHTML = track.subjects.map(
     (s) => `<button data-sub="${s.id}" class="p-3 rounded-xl border text-left transition ${
       s.id === subject.id ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40' : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
-    }"><div class="text-xs font-bold">${s.shortName}</div><div class="text-[10px] text-slate-500 mt-1">满分${s.fullScore} · 及格${s.passScore}</div></button>`,
+    }"><div class="text-xs font-bold">${s.shortName}</div><div class="text-[10px] text-slate-500 mt-1">${s.chapters.length}章 · 及格${s.passScore}/${s.fullScore}</div></button>`,
   ).join('');
 
   $('subject-grid').querySelectorAll('button').forEach((btn) => {
@@ -142,9 +144,10 @@ function renderSyllabus() {
       selected ? 'border-blue-600 bg-blue-50/40 dark:bg-blue-950/20 shadow-xs' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-400'
     }">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
           <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium">${c.code}</span>
           <h3 class="text-sm font-bold">${c.title}</h3>
+          ${c.scoreShare ? `<span class="text-[10px] text-blue-600 dark:text-blue-400 font-medium">${c.scoreShare}</span>` : ''}
         </div>
         <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${badgeColor}">${c.weight}</span>
       </div>
@@ -172,19 +175,115 @@ function renderSyllabus() {
   const activeMats = state.materials.filter((m) => m.active && m.examId === track.id && m.subjectId === subject.id);
   $('active-materials-badge').innerHTML = activeMats.length > 0
     ? activeMats.map((m) => `<div class="text-emerald-600 dark:text-emerald-400">✅ [${m.year}版] ${escapeHtml(m.title)}</div>`).join('')
-    : '暂未上传本科目电子教材（将按内置考纲与现行通用规范生成课程）';
+    : '暂未上传本科目电子教材（将按内置完整考纲与现行规范生成 6 页互动课件）';
 }
 
-function buildOfflineDemoLesson(track, subject, chapter) {
+function buildStructuredOfflineLesson(track, subject, chapter, excerpt) {
+  const relatedFormula = FORMULA_CARDS.find((f) =>
+    f.subjectName.includes(subject.shortName.slice(0, 2)) ||
+    (chapter.title.includes('网络') && f.title.includes('网络')) ||
+    (chapter.title.includes('利息') && f.title.includes('利息')),
+  ) || FORMULA_CARDS[0];
+
+  const relatedQuiz = OFFLINE_QUIZ_BANK.find((q) =>
+    q.exam.includes(subject.shortName.slice(0, 2)),
+  ) || OFFLINE_QUIZ_BANK[0];
+
+  const slides = [
+    {
+      tag: '第1页 · 考情导图',
+      title: `${chapter.code} ${chapter.title}`,
+      bullets: [
+        `所属科目：${track.name} — ${subject.name}（满分 ${subject.fullScore} / 及格 ${subject.passScore}）`,
+        `考频与分值：${chapter.weight}（${chapter.scoreShare || '核心必考'}）`,
+        `本章学习主线：共 ${chapter.keyPoints.length} 大核心考点 + ${chapter.commonTraps.length} 个高频丢分陷阱`,
+        chapter.crossExamLinks?.length ? `跨证联动：与 ${chapter.crossExamLinks.join('、')} 高度重叠，学一次顶多证` : '学习策略：先搭框架，再抓关键词与计算步骤',
+      ],
+      whiteboard: `【本章学习路径】\n1. 听懂概念与责任主体\n2. 掌握白板推导/规范口径\n3. 死磕易错数字与陷阱\n4. 完成随堂真题实战检验`,
+      dialogues: [
+        { role: 'teacher', name: 'AI 建工名师', content: `同学们好！今天我们攻克【${subject.shortName}】的「${chapter.code} ${chapter.title}」。这一章属于${chapter.weight}，占分约 ${chapter.scoreShare || '15-20分'}，拿下它就离通关近一大步。` },
+        { role: 'classmate', name: 'AI 考友（小李）', content: '老师，我平时上班忙，看教材太厚抓不住重点，这一章考试最常考哪几个点？' },
+        { role: 'assistant', name: 'AI 助教', content: `已为你把本章提炼成 ${chapter.keyPoints.length} 个必考模块，请点「下一页」或点击右上角「自动连播」开始听课！` },
+      ],
+    },
+    {
+      tag: '第2页 · 核心精讲(上)',
+      title: '必拿分核心考点深度拆解',
+      bullets: chapter.keyPoints.slice(0, 3).map((k, i) => `考点 ${i + 1}：${k}`),
+      whiteboard: excerpt
+        ? `【已关联你的电子教材原文摘录】\n${excerpt.slice(0, 360)}...`
+        : `【名师提炼要点】\n${chapter.keyPoints.map((k, i) => `▸ (${i + 1}) ${k}`).join('\n')}`,
+      dialogues: [
+        { role: 'teacher', name: 'AI 建工名师', content: `我们逐条来看本章最核心的考点：首先是「${chapter.keyPoints[0]}」，这是历年单选、多选甚至案例题的命题母题。` },
+        { role: 'assistant', name: 'AI 助教', content: '💡 备考提示：看这部分时，务必把“谁审批、谁签字、几天内完成、哪些费用不能竞争”这四类关键词圈出来记忆。' },
+        { role: 'classmate', name: 'AI 考友（小李）', content: `明白！那「${chapter.keyPoints[1] || chapter.keyPoints[0]}」在考试里一般怎么出题呢？` },
+      ],
+    },
+    {
+      tag: '第3页 · 核心精讲(下)',
+      title: '进阶考点与规范条文对比',
+      bullets: (chapter.keyPoints.slice(2).length > 0 ? chapter.keyPoints.slice(2) : chapter.keyPoints).map((k, i) => `要点 ${i + 1}：${k}`),
+      whiteboard: `【高频时间节点速记对照】\n• 5 日：招标文件发售最少天数 / 最高限价投诉\n• 7 天：开工通知 / 预付款审查 / 计量复核\n• 14 天：变更估价 / 进度款支付\n• 28 天：索赔意向 / 索赔报告 / 竣工结算`,
+      dialogues: [
+        { role: 'teacher', name: 'AI 建工名师', content: '很多考友做不对题，不是没看过书，而是把相近的天数和主体记混了。白板上我列出了最常串门的 4 个时间节点，务必对比记忆。' },
+        { role: 'classmate', name: 'AI 考友（小李）', content: '确实！7天、14天、28天每次做多选题都犹豫，按“通知7、进度变更14、索赔结算28”记一下子就清楚了！' },
+      ],
+    },
+    {
+      tag: '第4页 · 白板推导',
+      title: `实战公式与步骤演算：${relatedFormula.title}`,
+      bullets: [`核心公式：${relatedFormula.formula}`, relatedFormula.mnemonic, relatedFormula.trap],
+      whiteboard: `【白板演算示范】\n公式：${relatedFormula.formula}\n\n解题三步法：\nStep 1：先审清题干单位、计息周期或暂列金额扣除口径\nStep 2：列出标准计算式（主观题列对公式就给一半步骤分！）\nStep 3：代入数值并核对规费/税金或总时差边界`,
+      dialogues: [
+        { role: 'teacher', name: 'AI 建工名师', content: `我们把镜头切到白板，演练一下最容易丢分的计算逻辑——${relatedFormula.title}。记住口诀：${relatedFormula.mnemonic}` },
+        { role: 'assistant', name: 'AI 助教', content: `⚠️ 阅卷提醒：${relatedFormula.trap} 在案例大题中，一定要把每一步列式写清楚，不要只写最终得数！` },
+      ],
+    },
+    {
+      tag: '第5页 · 避坑指南',
+      title: '考官最爱埋的雷：高频易错陷阱',
+      bullets: chapter.commonTraps.map((t, i) => `🚨 陷阱 ${i + 1}：${t}`),
+      whiteboard: `【案例挑错万能答题模板】\n1. 不妥之处：直接抄题干中的错误做法（简明扼要）\n2. 正确做法：写出规范要求的正确主体/天数/程序\n3. 规范依据：点出关键词（如“不得委托”“须专家论证”）`,
+      dialogues: [
+        { role: 'classmate', name: 'AI 考友（小李）', content: `老师，我之前做题就踩过「${chapter.commonTraps[0]}」这个坑，有没有不容易忘的方法？` },
+        { role: 'teacher', name: 'AI 建工名师', content: '最好的防踩坑方法就是先做一遍错题再复盘！另外，点击右上角「⚙️ 模型与备份」填入免费的智谱 glm-4-flash 或 DeepSeek API Key，我可以针对你上传的最新版 PDF 教材逐段为你生成定制深度课件并实时回答你的追问！' },
+      ],
+    },
+    {
+      tag: '第6页 · 随堂测验',
+      title: '随堂真题实战检验（点击选项作答）',
+      bullets: ['做完本道随堂真题并核对解析，才算真正吃透本节！'],
+      quiz: relatedQuiz,
+      dialogues: [
+        { role: 'teacher', name: 'AI 建工名师', content: '学完马上练！请直接在左侧幻灯片点击你认为正确的选项，系统会立即判分并给出完整解析。' },
+        { role: 'assistant', name: 'AI 助教', content: '如果做错了会自动收入你的「个人错题本」，考前冲刺时一键集中消灭！' },
+      ],
+    },
+  ];
+
   return {
     id: `lesson-${Date.now()}`,
     title: `${track.shortName} · ${subject.shortName} · ${chapter.code} ${chapter.title}`,
-    meta: `离线精讲示范课 · ${new Date().toLocaleString()}`,
+    meta: `6页结构化离线精讲课 · ${new Date().toLocaleString()}`,
     createdAt: new Date().toISOString(),
-    segments: [
-      { role: 'teacher', name: 'AI 建工名师', title: '一、本节考情与核心脉络', content: `欢迎进入【${track.name} - ${subject.name}】备考课堂！今天我们攻克的是「${chapter.code} ${chapter.title}」（考频：${chapter.weight}）。\n本节必拿分核心考点包括：\n${chapter.keyPoints.map((k, i) => `${i + 1}. ${k}`).join('\n')}` },
-      { role: 'classmate', name: 'AI 实战考友（小李）', title: '二、考友追问：最容易踩坑的地方在哪？', content: `老师，我平时刷真题总是在这一章丢分！尤其是「${chapter.commonTraps[0]}」，实战做题时怎么快速避坑？` },
-      { role: 'teacher', name: 'AI 建工名师', title: '三、名师拆解与避坑口诀', content: `问得好！考官在这章最爱埋的雷就是：\n${chapter.commonTraps.map((t, i) => `⚠️ 陷阱${i + 1}：${t}`).join('\n')}\n\n💡 提分提示：点击右上角「⚙️ 模型与备份」填入免费智谱 glm-4-flash 或 DeepSeek API Key 后，我会为你动态展开完整白板计算步骤、结合你上传的电子版教材原文精讲，并随时回答你的课堂追问！` },
+    slides,
+  };
+}
+
+function normalizeLesson(lesson) {
+  if (!lesson) return null;
+  if (Array.isArray(lesson.slides) && lesson.slides.length > 0) return lesson;
+  const segs = Array.isArray(lesson.segments) ? lesson.segments : [];
+  return {
+    ...lesson,
+    slides: [
+      {
+        tag: '精讲笔记',
+        title: lesson.title,
+        bullets: segs.map((s) => `${s.title || s.name}：${String(s.content || '').slice(0, 80)}`),
+        whiteboard: '',
+        dialogues: segs.map((s) => ({ role: s.role || 'teacher', name: s.name || 'AI 建工名师', content: s.content || '' })),
+      },
     ],
   };
 }
@@ -196,7 +295,7 @@ async function generateLesson(customPromptOverride = null) {
   const btn = $('btn-generate-lesson');
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ AI 名师与考友正在备课中...';
+  btn.textContent = '⏳ 正在编排 6 页幻灯片与多智能体课堂...';
 
   const activeMats = state.materials.filter((m) => m.active && m.examId === track.id && m.subjectId === subject.id);
   const excerpt = searchRelevantMaterialContext(activeMats, [chapter.title, ...chapter.keyPoints]);
@@ -204,27 +303,43 @@ async function generateLesson(customPromptOverride = null) {
   try {
     let lesson;
     if (!state.ai.apiKey?.trim()) {
-      lesson = buildOfflineDemoLesson(track, subject, chapter);
-      showToast('未配置 API Key，已开启离线精讲示范课');
+      lesson = buildStructuredOfflineLesson(track, subject, chapter, excerpt);
+      showToast('已生成 6 页完整结构化互动课（填入免费 API Key 可解锁 AI 动态深度定制）');
     } else {
       const modeName = state.lessonMode === 'case-drill'
-        ? '案例计算实战课（必须含分步演算与阅卷踩分点）'
+        ? '案例计算实战课（重点放 2 页白板数值推导 + 1 页案例踩分点）'
         : state.lessonMode === 'sprint-review'
-          ? '考前冲刺口诀课（浓缩对比表与记忆口诀）'
-          : '系统精讲课（框架拆解+易错陷阱+随堂小测）';
+          ? '考前冲刺口诀课（重点放数字天数对比、顺口溜口诀与易错雷区）'
+          : '系统精讲课（考情导图 + 核心考点拆解 + 白板推导 + 避坑指南 + 随堂真题）';
 
-      const sysPrompt = `你是国家建设工程执业资格考试（一级造价工程师、监理工程师）多智能体备考课堂导演。
-请生成一节由【AI 建工名师】和【AI 实战考友】轮流互动的精彩备考课，严格返回如下 JSON 格式（不要输出多余文字）：
-{"segments":[{"role":"teacher","name":"AI 建工名师","title":"小节标题","content":"精炼干货讲解"},{"role":"classmate","name":"AI 考友","title":"实战追问","content":"针对易混天数/公式/责任归属的提问"},{"role":"teacher","name":"AI 建工名师","title":"白板推导与避坑口诀","content":"分步计算或踩分点拆解"},{"role":"teacher","name":"AI 建工名师","title":"随堂实战小测","content":"附1~2道典型真题及解析"}]}`;
+      const sysPrompt = `你是国家一级造价工程师/监理工程师多智能体互动课堂总导演（OpenMAIC 风格）。
+请严格生成 6 页高质量结构化幻灯片课件，每页包含幻灯片要点、白板推导/对比内容，以及【AI 建工名师】【AI 助教】【AI 考友】三角色互动对话；第 6 页包含一道高质量随堂真题（quiz）。
+你必须且仅返回如下 JSON（不要输出多余解释）：
+{
+  "slides": [
+    {
+      "tag": "第1页 · 考情导图",
+      "title": "页面标题",
+      "bullets": ["核心要点1", "核心要点2", "核心要点3"],
+      "whiteboard": "白板公式/分步推导/对比表格（纯文本排版）",
+      "dialogues": [
+        {"role": "teacher", "name": "AI 建工名师", "content": "精讲内容"},
+        {"role": "classmate", "name": "AI 考友", "content": "实战疑问"},
+        {"role": "assistant", "name": "AI 助教", "content": "规范依据或踩分提醒"}
+      ]
+    }
+  ]
+}
+注意：第 6 页可额外加 "quiz": {"exam":"科目","question":"题干","options":["A. ...","B. ...","C. ...","D. ..."],"answer":0,"explanation":"详细解析"}。`;
 
       const userPrompt = customPromptOverride || [
         `考试与科目：${track.name} - ${subject.name}`,
-        `章节：${chapter.code} ${chapter.title}（${chapter.weight}）`,
+        `章节：${chapter.code} ${chapter.title}（${chapter.weight}，${chapter.scoreShare || ''}）`,
         `核心考点：${chapter.keyPoints.join('；')}`,
         `高频易错陷阱：${chapter.commonTraps.join('；')}`,
         `授课模式：${modeName}`,
         $('custom-focus').value.trim() ? `考生补充要求：${$('custom-focus').value.trim()}` : '',
-        excerpt ? `已上传最新教材参考摘录：\n${excerpt}` : '',
+        excerpt ? `已上传最新教材原文参考：\n${excerpt}` : '',
       ].filter(Boolean).join('\n');
 
       const raw = await callOpenAICompatible([
@@ -232,28 +347,34 @@ async function generateLesson(customPromptOverride = null) {
         { role: 'user', content: userPrompt },
       ]);
 
-      let segments = [];
+      let slides = [];
       try {
         const match = raw.match(/\{[\s\S]*\}/);
         const parsed = JSON.parse(match ? match[0] : raw);
-        segments = Array.isArray(parsed.segments) ? parsed.segments : [];
+        slides = Array.isArray(parsed.slides) && parsed.slides.length > 0 ? parsed.slides : [];
       } catch {
-        segments = [{ role: 'teacher', name: 'AI 建工名师', title: '精讲笔记', content: raw }];
+        slides = [];
       }
 
-      lesson = {
-        id: `lesson-${Date.now()}`,
-        title: customPromptOverride ? `专题推导 · ${track.shortName}` : `${track.shortName} · ${subject.shortName} · ${chapter.code} ${chapter.title}`,
-        meta: `${state.ai.model} · ${new Date().toLocaleString()}`,
-        createdAt: new Date().toISOString(),
-        segments,
-      };
-      showToast('多智能体互动课生成完成！');
+      if (slides.length === 0) {
+        lesson = buildStructuredOfflineLesson(track, subject, chapter, excerpt);
+      } else {
+        lesson = {
+          id: `lesson-${Date.now()}`,
+          title: customPromptOverride ? `专题推导 · ${track.shortName}` : `${track.shortName} · ${subject.shortName} · ${chapter.code} ${chapter.title}`,
+          meta: `${state.ai.model} 生成 · ${slides.length}页 · ${new Date().toLocaleString()}`,
+          createdAt: new Date().toISOString(),
+          slides,
+        };
+      }
+      showToast(`AI 已为你生成 ${lesson.slides.length} 页多智能体互动课！`);
     }
 
     await dbStore.saveLesson(lesson);
-    state.lessons = await dbStore.listLessons();
+    state.lessons = (await dbStore.listLessons()).map(normalizeLesson);
     state.activeLesson = lesson;
+    state.slideIndex = 0;
+    stopTTS();
     renderClassroom();
     switchTab('classroom');
   } catch (err) {
@@ -265,32 +386,123 @@ async function generateLesson(customPromptOverride = null) {
 }
 
 function renderClassroom() {
-  const lesson = state.activeLesson;
-  if (lesson) {
+  const lesson = normalizeLesson(state.activeLesson);
+  state.activeLesson = lesson;
+
+  if (lesson && lesson.slides.length > 0) {
+    if (state.slideIndex >= lesson.slides.length) state.slideIndex = 0;
+    if (state.slideIndex < 0) state.slideIndex = 0;
+    const slide = lesson.slides[state.slideIndex];
+
     $('classroom-title').textContent = lesson.title;
     $('classroom-meta').textContent = lesson.meta;
-    $('classroom-stream').innerHTML = lesson.segments.map((seg) => {
-      const isTeacher = seg.role === 'teacher';
-      const isUser = seg.role === 'user';
-      const boxClass = isUser
-        ? 'bg-blue-600 text-white ml-8'
-        : isTeacher
-          ? 'bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700'
-          : 'bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 mr-4';
-      return `<div class="rounded-2xl p-4 text-xs leading-relaxed ${boxClass}">
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="font-bold">${isUser ? '🙋 我' : isTeacher ? '👨‍🏫 ' + escapeHtml(seg.name) : '🧑‍🎓 ' + escapeHtml(seg.name)}</span>
-          ${seg.title ? `<span class="text-[11px] opacity-75">${escapeHtml(seg.title)}</span>` : ''}
+    $('slide-counter').textContent = `${state.slideIndex + 1} / ${lesson.slides.length}`;
+
+    $('slide-stage').innerHTML = `
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span class="px-2.5 py-1 rounded-full bg-blue-600/10 text-blue-700 dark:text-blue-300 text-[11px] font-semibold">${escapeHtml(slide.tag || `第 ${state.slideIndex + 1} 页`)}</span>
+          <span class="text-[11px] text-slate-400">OpenMAIC 建工互动课件</span>
         </div>
-        <div class="whitespace-pre-wrap">${escapeHtml(seg.content)}</div>
+        <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(slide.title)}</h3>
+        ${
+          slide.bullets?.length
+            ? `<ul class="mt-4 space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                ${slide.bullets.map((b) => `<li class="flex items-start gap-2"><span class="text-blue-600 font-bold mt-0.5">▪</span><span>${escapeHtml(b)}</span></li>`).join('')}
+              </ul>`
+            : ''
+        }
+        ${
+          slide.whiteboard
+            ? `<div class="mt-4 rounded-xl bg-slate-900 text-emerald-300 dark:bg-black/70 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap border border-slate-700 shadow-inner">${escapeHtml(slide.whiteboard)}</div>`
+            : ''
+        }
+        ${
+          slide.quiz
+            ? `<div id="slide-quiz-area" class="mt-4 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 p-4 text-xs space-y-2.5">
+                <div class="font-bold text-sm text-slate-900 dark:text-white">📝 ${escapeHtml(slide.quiz.question)}</div>
+                <div class="space-y-1.5">
+                  ${(slide.quiz.options || []).map((opt, idx) => `<button data-slide-opt="${idx}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition">${escapeHtml(opt)}</button>`).join('')}
+                </div>
+                <div id="slide-quiz-feedback" class="hidden rounded-lg p-2.5"></div>
+              </div>`
+            : ''
+        }
+      </div>
+      <div class="mt-5 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-[11px] text-slate-400">
+        <span>提示：点击「🔊 自动连播」可边听语音边自动翻页</span>
+        <span>${state.slideIndex + 1} / ${lesson.slides.length}</span>
       </div>`;
-    }).join('');
+
+    if (slide.quiz) {
+      const q = slide.quiz;
+      $('slide-quiz-area')?.querySelectorAll('[data-slide-opt]').forEach((btn) => {
+        btn.onclick = async () => {
+          const picked = Number(btn.dataset.slideOpt);
+          const correct = picked === Number(q.answer);
+          const fb = $('slide-quiz-feedback');
+          fb.classList.remove('hidden');
+          fb.className = `rounded-lg p-2.5 text-xs ${correct ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'}`;
+          fb.innerHTML = `<div class="font-bold mb-1">${correct ? '✅ 回答正确！掌握得很扎实' : '❌ 答错了，已自动收入你的个人错题本'}</div><div>${escapeHtml(q.explanation)}</div>`;
+          if (!correct) {
+            await dbStore.saveMistake({
+              id: `slide-q-${Date.now()}`,
+              type: q.exam || '随堂测验',
+              question: q.question,
+              note: `正确答案：${(q.options || [])[q.answer] || ''}。解析：${q.explanation}`,
+              createdAt: new Date().toISOString(),
+            });
+            state.mistakes = await dbStore.listMistakes();
+            renderMistakes();
+          }
+        };
+      });
+    }
+
+    $('slide-dots').innerHTML = lesson.slides
+      .map(
+        (s, idx) => `<button data-goto-slide="${idx}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition border ${
+          idx === state.slideIndex
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-400'
+        }">${idx + 1}. ${escapeHtml((s.tag || s.title).replace(/^第\d+页\s*·?\s*/, '').slice(0, 8))}</button>`,
+      )
+      .join('');
+
+    $('slide-dots').querySelectorAll('[data-goto-slide]').forEach((b) => {
+      b.onclick = () => {
+        stopTTS();
+        state.slideIndex = Number(b.dataset.gotoSlide);
+        renderClassroom();
+      };
+    });
+
+    const dialogues = Array.isArray(slide.dialogues) ? slide.dialogues : [];
+    $('classroom-stream').innerHTML = dialogues
+      .map((seg) => {
+        const isUser = seg.role === 'user';
+        const isTeacher = seg.role === 'teacher';
+        const isAssistant = seg.role === 'assistant';
+        const icon = isUser ? '🙋' : isTeacher ? '👨‍🏫' : isAssistant ? '🧑‍🏫' : '🧑‍🎓';
+        const boxClass = isUser
+          ? 'bg-blue-600 text-white ml-6'
+          : isTeacher
+            ? 'bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700'
+            : isAssistant
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60'
+              : 'bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60';
+        return `<div class="rounded-xl p-3 text-xs leading-relaxed ${boxClass}">
+          <div class="font-bold mb-1">${icon} ${escapeHtml(seg.name)}</div>
+          <div class="whitespace-pre-wrap">${escapeHtml(seg.content)}</div>
+        </div>`;
+      })
+      .join('');
   }
 
   $('lesson-history-list').innerHTML = state.lessons.length === 0
     ? '<p class="text-slate-400">暂无历史课程记录</p>'
     : state.lessons.map((l) => `
-      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${
+      <div class="flex items-center justify-between gap-2 p-2 rounded-xl border ${
         state.activeLesson?.id === l.id ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30' : 'border-slate-200 dark:border-slate-800'
       }">
         <button data-open-lesson="${l.id}" class="text-left flex-1 min-w-0">
@@ -301,29 +513,61 @@ function renderClassroom() {
       </div>`).join('');
 
   $('lesson-history-list').querySelectorAll('[data-open-lesson]').forEach((b) => {
-    b.onclick = () => { state.activeLesson = state.lessons.find((x) => x.id === b.dataset.openLesson) || null; renderClassroom(); };
+    b.onclick = () => {
+      stopTTS();
+      state.activeLesson = state.lessons.find((x) => x.id === b.dataset.openLesson) || null;
+      state.slideIndex = 0;
+      renderClassroom();
+    };
   });
   $('lesson-history-list').querySelectorAll('[data-del-lesson]').forEach((b) => {
     b.onclick = async () => {
       await dbStore.deleteLesson(b.dataset.delLesson);
-      state.lessons = await dbStore.listLessons();
-      if (state.activeLesson?.id === b.dataset.delLesson) state.activeLesson = state.lessons[0] || null;
+      state.lessons = (await dbStore.listLessons()).map(normalizeLesson);
+      if (state.activeLesson?.id === b.dataset.delLesson) {
+        state.activeLesson = state.lessons[0] || null;
+        state.slideIndex = 0;
+      }
       renderClassroom();
     };
   });
 }
 
-function speakCurrentLesson() {
-  if (!state.activeLesson) return showToast('请先打开一节课程');
+function stopTTS() {
+  state.autoPlaying = false;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function speakSlideAndContinue(idx) {
+  const lesson = state.activeLesson;
+  if (!lesson || !lesson.slides?.[idx]) {
+    state.autoPlaying = false;
+    return;
+  }
   if (!('speechSynthesis' in window)) return showToast('当前浏览器不支持语音播报');
-  window.speechSynthesis.cancel();
+
+  state.slideIndex = idx;
+  renderClassroom();
+
+  const slide = lesson.slides[idx];
   const rate = Number($('tts-rate').value) || 1;
-  const fullText = state.activeLesson.segments.map((s) => `${s.name}说：${s.title || ''}。${s.content}`).join('。');
-  const utter = new SpeechSynthesisUtterance(fullText);
+  const scriptParts = [
+    `${slide.title}。`,
+    ...(slide.dialogues || []).map((d) => `${d.name}说：${d.content}`),
+  ];
+  const utter = new SpeechSynthesisUtterance(scriptParts.join(' '));
   utter.lang = 'zh-CN';
   utter.rate = rate;
+  utter.onend = () => {
+    if (state.autoPlaying && idx + 1 < lesson.slides.length) {
+      speakSlideAndContinue(idx + 1);
+    } else if (state.autoPlaying) {
+      state.autoPlaying = false;
+      showToast('本节课语音播放完毕！');
+    }
+  };
+  window.speechSynthesis.cancel();
   window.speechSynthesis.speak(utter);
-  showToast(`开始语音听课（${rate}x 倍速）`);
 }
 
 async function handleClassroomQA() {
@@ -333,21 +577,25 @@ async function handleClassroomQA() {
   if (!state.activeLesson) return showToast('请先从同步课纲生成或打开一节课');
   input.value = '';
 
-  state.activeLesson.segments.push({ role: 'user', name: '我', title: '课堂提问', content: q });
+  const slide = state.activeLesson.slides[state.slideIndex];
+  slide.dialogues = slide.dialogues || [];
+  slide.dialogues.push({ role: 'user', name: '我', content: q });
   renderClassroom();
 
   try {
-    const contextText = state.activeLesson.segments.slice(-4).map((s) => `${s.name}: ${s.content}`).join('\n');
+    const contextText = `幻灯片标题：${slide.title}\n要点：${(slide.bullets || []).join('；')}\n白板：${slide.whiteboard || ''}`;
     const ans = await callOpenAICompatible([
-      { role: 'system', content: '你是资深一级造价和监理工程师考证名师，请直接、简明、精准地回答考生在课堂中的提问，必要时给出记忆口诀或规范依据。' },
-      { role: 'user', content: `当前课程：${state.activeLesson.title}\n前文内容：\n${contextText}\n\n考生提问：${q}` },
+      { role: 'system', content: '你是资深一级造价和监理工程师考证名师，请直接、简明、精准地回答考生针对当前幻灯片的提问，必要时给出记忆口诀或规范依据。' },
+      { role: 'user', content: `当前课程：${state.activeLesson.title}\n当前页内容：\n${contextText}\n\n考生提问：${q}` },
     ]);
-    state.activeLesson.segments.push({ role: 'teacher', name: 'AI 建工名师', title: '实时答疑', content: ans });
+    slide.dialogues.push({ role: 'teacher', name: 'AI 建工名师', content: ans });
     await dbStore.saveLesson(state.activeLesson);
     renderClassroom();
   } catch (err) {
-    const tip = err.message === 'NO_API_KEY' ? '请先点击右上角「⚙️ 模型与备份」填入 API Key 后即可实时答疑。' : err.message;
-    state.activeLesson.segments.push({ role: 'teacher', name: '系统提示', title: '', content: tip });
+    const tip = err.message === 'NO_API_KEY'
+      ? '请先点击右上角「⚙️ 模型与备份」填入免费智谱 glm-4-flash 或 DeepSeek API Key，即可解锁课中实时答疑。'
+      : err.message;
+    slide.dialogues.push({ role: 'assistant', name: '系统提示', content: tip });
     renderClassroom();
   }
 }
@@ -361,7 +609,7 @@ function syncMaterialSubjectOptions() {
 function renderMaterials() {
   $('mat-count').textContent = String(state.materials.length);
   $('materials-list').innerHTML = state.materials.length === 0
-    ? '<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs text-slate-400">尚未上传电子教材，你可以先用内置考纲学习，有新版 PDF/TXT 教材时随时上传更新。</div>'
+    ? '<div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs text-slate-400">尚未上传电子教材，你可以先用内置完整考纲上课，有新版 PDF/TXT 教材时随时上传更新。</div>'
     : state.materials.map((m) => {
         const track = EXAM_TRACKS.find((t) => t.id === m.examId);
         const sub = track?.subjects.find((s) => s.id === m.subjectId);
@@ -392,8 +640,7 @@ function renderMaterials() {
       target.active = !target.active;
       await dbStore.saveMaterial(target);
       state.materials = await dbStore.listMaterials();
-      renderMaterials();
-      renderSyllabus();
+      renderMaterials(); renderSyllabus();
       showToast(target.active ? '已启用该版本教材' : '已停用该版本教材');
     };
   });
@@ -401,8 +648,7 @@ function renderMaterials() {
     b.onclick = async () => {
       await dbStore.deleteMaterial(b.dataset.delMat);
       state.materials = await dbStore.listMaterials();
-      renderMaterials();
-      renderSyllabus();
+      renderMaterials(); renderSyllabus();
       showToast('已删除教材');
     };
   });
@@ -433,8 +679,7 @@ async function handleMaterialFileSelected(file) {
     state.materials = await dbStore.listMaterials();
     $('mat-title').value = '';
     $('mat-file').value = '';
-    renderMaterials();
-    renderSyllabus();
+    renderMaterials(); renderSyllabus();
     showToast(`入库成功！已提取 ${text.length} 字`);
   } catch (err) {
     showToast(err.message || '解析文件失败');
@@ -453,7 +698,7 @@ function initCasePresets() {
   };
 
   $('case-preset-btns').innerHTML = CASE_PRACTICE_PRESETS.map(
-    (p) => `<button data-preset="${p.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-blue-500">${p.subjectName}示例</button>`,
+    (p) => `<button data-preset="${p.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-blue-500">${p.subjectName}</button>`,
   ).join('') + `<button id="btn-case-custom" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-blue-500">清空自定义</button>`;
 
   $('case-preset-btns').querySelectorAll('[data-preset]').forEach((b) => {
@@ -527,7 +772,10 @@ function renderOfflineQuiz() {
   state.quizAnswered = false;
   $('offline-quiz-box').innerHTML = `
     <div class="text-xs">
-      <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-medium">${q.exam}</span>
+      <div class="flex items-center justify-between">
+        <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-medium">${q.exam}</span>
+        <span class="text-[11px] text-slate-400">第 ${(state.quizIndex % OFFLINE_QUIZ_BANK.length) + 1} / ${OFFLINE_QUIZ_BANK.length} 题</span>
+      </div>
       <p class="mt-2 text-sm font-semibold leading-relaxed">${q.question}</p>
       <div class="mt-3 space-y-2" id="quiz-options">
         ${q.options.map((opt, idx) => `<button data-opt="${idx}" class="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition">${opt}</button>`).join('')}
@@ -589,13 +837,13 @@ function renderFormulasAndDays() {
         <p class="mt-2 leading-relaxed">${f.mnemonic}</p>
         <p class="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300">${f.trap}</p>
       </div>
-      <button data-formula-lesson="${f.id}" class="mt-3 w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-500 font-medium">🎙️ 生成本公式推导微课</button>
+      <button data-formula-lesson="${f.id}" class="mt-3 w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-500 font-medium">🎙️ 生成本公式 6 页推导微课</button>
     </div>`).join('');
 
   $('formula-grid').querySelectorAll('[data-formula-lesson]').forEach((b) => {
     b.onclick = () => {
       const f = FORMULA_CARDS.find((x) => x.id === b.dataset.formulaLesson);
-      if (f) void generateLesson(`请围绕【${f.subjectName} - ${f.title}】生成一节专题计算推导课。核心公式：${f.formula}。请一步步演示 2 道贴近一级造价/监理真题的数值计算，并重点拆解易错点：${f.trap}`);
+      if (f) void generateLesson(`请围绕【${f.subjectName} - ${f.title}】生成 6 页专题计算推导互动课。核心公式：${f.formula}。请用白板一步步演示 2 道贴近一级造价/监理真题的数值计算，并重点拆解易错点：${f.trap}`);
     };
   });
 
@@ -628,8 +876,30 @@ async function bootstrap() {
   document.querySelectorAll('.mode-btn').forEach((btn) => { btn.onclick = () => { state.lessonMode = btn.dataset.mode; renderSyllabus(); }; });
 
   $('btn-generate-lesson').onclick = () => void generateLesson();
-  $('btn-tts-play').onclick = speakCurrentLesson;
-  $('btn-tts-stop').onclick = () => window.speechSynthesis?.cancel();
+  $('btn-slide-prev').onclick = () => {
+    stopTTS();
+    if (state.activeLesson && state.slideIndex > 0) {
+      state.slideIndex -= 1;
+      renderClassroom();
+    }
+  };
+  $('btn-slide-next').onclick = () => {
+    stopTTS();
+    if (state.activeLesson && state.slideIndex + 1 < state.activeLesson.slides.length) {
+      state.slideIndex += 1;
+      renderClassroom();
+    }
+  };
+  $('btn-tts-play').onclick = () => {
+    if (!state.activeLesson) return showToast('请先打开一节课程');
+    state.autoPlaying = true;
+    showToast('开始自动连播（读完自动翻下一页）');
+    speakSlideAndContinue(state.slideIndex);
+  };
+  $('btn-tts-stop').onclick = () => {
+    stopTTS();
+    showToast('已停止语音播报');
+  };
   $('btn-classroom-qa').onclick = () => void handleClassroomQA();
   $('classroom-qa-input').onkeydown = (e) => { if (e.key === 'Enter') void handleClassroomQA(); };
 
@@ -681,9 +951,10 @@ async function bootstrap() {
     const f = e.target.files?.[0];
     if (!f) return;
     try {
-      await dbStore.importAll(JSON.parse(await f.text()));
+      const payload = JSON.parse(await f.text());
+      await dbStore.importAll(payload);
       state.materials = await dbStore.listMaterials();
-      state.lessons = await dbStore.listLessons();
+      state.lessons = (await dbStore.listLessons()).map(normalizeLesson);
       state.mistakes = await dbStore.listMistakes();
       renderSyllabus(); renderClassroom(); renderMaterials(); renderMistakes();
       showToast('备份导入成功！');
@@ -693,7 +964,7 @@ async function bootstrap() {
   };
 
   state.materials = await dbStore.listMaterials();
-  state.lessons = await dbStore.listLessons();
+  state.lessons = (await dbStore.listLessons()).map(normalizeLesson);
   state.mistakes = await dbStore.listMistakes();
   state.activeLesson = state.lessons[0] || null;
 
