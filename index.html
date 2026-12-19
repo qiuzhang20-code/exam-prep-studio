@@ -105,43 +105,56 @@
               <label class="text-xs font-semibold">补充薄弱点（可选）</label>
               <textarea id="custom-focus" rows="2" placeholder="如：重点讲双代号网络图总时差与索赔叠加，多出两道变式题..." class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs outline-none focus:border-blue-500"></textarea>
             </div>
-            <button id="btn-generate-lesson" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold shadow-sm hover:opacity-95 flex items-center justify-center gap-2">🚀 开始生成多智能体备考课</button>
-            <p class="text-[11px] text-slate-400 text-center">未填 API Key 时自动进入离线精讲示范课；支持浏览器免费语音播报</p>
+            <button id="btn-generate-lesson" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold shadow-sm hover:opacity-95 flex items-center justify-center gap-2">🚀 开始生成 6 页多智能体互动课</button>
+            <p class="text-[11px] text-slate-400 text-center">支持大屏幻灯片 + 白板推导 + 三角色讨论 + 免费语音自动连播</p>
           </div>
         </div>
       </div>
     </section>
 
     <section id="tab-classroom" class="tab-panel hidden space-y-4">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-8 space-y-4">
-          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <h2 id="classroom-title" class="text-base font-bold">尚未打开课程</h2>
-                <p id="classroom-meta" class="text-xs text-slate-500 mt-0.5">请从「同步课纲」点击一键开课，或从右侧打开历史课程</p>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <select id="tts-rate" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1 text-xs">
-                  <option value="1">1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
-                </select>
-                <button id="btn-tts-play" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700">🔊 语音听课</button>
-                <button id="btn-tts-stop" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">⏹ 停止</button>
-              </div>
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 id="classroom-title" class="text-sm sm:text-base font-bold truncate">尚未打开课程</h2>
+          <p id="classroom-meta" class="text-[11px] text-slate-500 mt-0.5">请从「同步课纲」点击任意章节开课，或在下方打开历史课程</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="slide-counter" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono font-semibold">0 / 0</span>
+          <button id="btn-slide-prev" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">◀ 上一页</button>
+          <button id="btn-slide-next" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">下一页 ▶</button>
+          <select id="tts-rate" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1 text-xs">
+            <option value="1">1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
+          </select>
+          <button id="btn-tts-play" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">🔊 自动连播</button>
+          <button id="btn-tts-stop" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">⏹ 停止</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 space-y-3">
+          <div id="slide-stage" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-white via-slate-50 to-blue-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 p-5 sm:p-6 min-h-[360px] flex flex-col justify-between shadow-sm">
+            <div class="text-center py-16 text-xs text-slate-400">点击「同步课纲」中的任意章节，立即生成 6 页完整幻灯片 + 白板推导 + AI 名师/助教/考友互动课堂</div>
+          </div>
+          <div id="slide-dots" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col gap-3">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex-1 flex flex-col">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+              <h3 class="text-xs font-bold">💬 本页多智能体课堂讨论（名师 · 助教 · 考友）</h3>
+              <span class="text-[10px] text-slate-400">随翻页同步切换</span>
             </div>
-            <div id="classroom-stream" class="mt-4 space-y-3 min-h-[260px]">
-              <div class="text-center py-12 text-xs text-slate-400">点击「同步课纲」中的任意章节即可开始 AI 名师 + AI 考友双角色互动课堂</div>
+            <div id="classroom-stream" class="mt-3 space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+              <div class="text-center py-10 text-xs text-slate-400">开课后这里将同步显示 AI 名师精讲、考友追问与助教规范补充</div>
             </div>
-            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
-              <input id="classroom-qa-input" type="text" placeholder="没听懂？随时向 AI 名师提问（如：这里为什么不计利润？）" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs outline-none focus:border-blue-500" />
-              <button id="btn-classroom-qa" type="button" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shrink-0">提问</button>
+            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex gap-2">
+              <input id="classroom-qa-input" type="text" placeholder="打断提问：这一页没听懂？直接问名师..." class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs outline-none focus:border-blue-500" />
+              <button id="btn-classroom-qa" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shrink-0">提问</button>
             </div>
           </div>
-        </div>
-        <div class="lg:col-span-4 space-y-3">
           <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-            <h3 class="text-sm font-bold mb-3">🗂️ 我的离线课程记录</h3>
-            <div id="lesson-history-list" class="space-y-2 text-xs"></div>
+            <h3 class="text-xs font-bold mb-2.5">🗂️ 我的离线课程记录</h3>
+            <div id="lesson-history-list" class="space-y-1.5 text-xs max-h-[180px] overflow-y-auto"></div>
           </div>
         </div>
       </div>
