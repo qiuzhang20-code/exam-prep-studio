@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>建工考证智能学习平台 · 一级造价 / 监理工程师</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media (max-width: 768px) { main { padding-bottom: 5.5rem; } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-lg shadow-sm">🎓</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight">建工考证智能学习平台</h1>
+            <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-medium">0元云端 · 手机电脑通用</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">一级造价工程师 · 监理工程师 · 一建公共课联动</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-theme" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800" title="切换深浅色">🌓</button>
+        <button id="btn-open-settings" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-blue-600 text-xs font-medium hover:opacity-90 flex items-center gap-1">
+          ⚙️ 模型与备份
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        </button>
+      </div>
+    </div>
+    <nav class="hidden md:flex max-w-6xl mx-auto px-4 pb-2 gap-1.5" id="desktop-nav">
+      <button data-tab="syllabus" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition">📚 同步课纲 & 互动听课</button>
+      <button data-tab="classroom" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition">🎙️ 多智能体课堂</button>
+      <button data-tab="materials" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition">📄 电子教材库</button>
+      <button data-tab="case" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition">📝 案例踩分批改</button>
+      <button data-tab="practice" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition">⚡ 公式口诀 & 刷题</button>
+    </nav>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5">
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-medium shadow-lg"></div>
+
+    <section id="tab-syllabus" class="tab-panel space-y-5">
+      <div id="track-switcher" class="flex flex-wrap gap-2"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 id="track-title" class="text-sm font-bold">科目选择</h2>
+              <span id="track-subtitle" class="text-[11px] text-slate-500 hidden sm:inline"></span>
+            </div>
+            <div id="subject-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            <p id="subject-desc" class="mt-3 text-xs text-slate-500 dark:text-slate-400"></p>
+          </div>
+          <div id="chapter-list" class="space-y-3"></div>
+        </div>
+        <div class="lg:col-span-5">
+          <div class="lg:sticky lg:top-28 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+            <div>
+              <h2 class="text-sm font-bold flex items-center gap-1.5">✨ 一键开启多智能体互动课</h2>
+              <p id="selected-chapter-summary" class="mt-1 text-xs text-blue-600 dark:text-blue-400 font-medium"></p>
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-xs font-semibold">授课模式</label>
+              <div class="grid grid-cols-3 gap-2" id="lesson-mode-group">
+                <button data-mode="systematic" class="mode-btn p-2.5 rounded-xl border text-left text-xs transition"><div class="font-semibold">系统精讲</div><div class="text-[10px] text-slate-500 mt-0.5">框架+陷阱+测验</div></button>
+                <button data-mode="case-drill" class="mode-btn p-2.5 rounded-xl border text-left text-xs transition"><div class="font-semibold">案例计算</div><div class="text-[10px] text-slate-500 mt-0.5">白板推导+踩分点</div></button>
+                <button data-mode="sprint-review" class="mode-btn p-2.5 rounded-xl border text-left text-xs transition"><div class="font-semibold">考前冲刺</div><div class="text-[10px] text-slate-500 mt-0.5">口诀+天数对比</div></button>
+              </div>
+            </div>
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">本科目生效电子教材</span>
+                <button type="button" onclick="window.__switchTab('materials')" class="text-blue-600 dark:text-blue-400 hover:underline text-[11px]">去上传/更新 →</button>
+              </div>
+              <div id="active-materials-badge" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400"></div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">补充薄弱点（可选）</label>
+              <textarea id="custom-focus" rows="2" placeholder="如：重点讲双代号网络图总时差与索赔叠加，多出两道变式题..." class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs outline-none focus:border-blue-500"></textarea>
+            </div>
+            <button id="btn-generate-lesson" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold shadow-sm hover:opacity-95 flex items-center justify-center gap-2">🚀 开始生成多智能体备考课</button>
+            <p class="text-[11px] text-slate-400 text-center">未填 API Key 时自动进入离线精讲示范课；支持浏览器免费语音播报</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-classroom" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 space-y-4">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 id="classroom-title" class="text-base font-bold">尚未打开课程</h2>
+                <p id="classroom-meta" class="text-xs text-slate-500 mt-0.5">请从「同步课纲」点击一键开课，或从右侧打开历史课程</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <select id="tts-rate" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1 text-xs">
+                  <option value="1">1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
+                </select>
+                <button id="btn-tts-play" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700">🔊 语音听课</button>
+                <button id="btn-tts-stop" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs hover:bg-slate-100 dark:hover:bg-slate-800">⏹ 停止</button>
+              </div>
+            </div>
+            <div id="classroom-stream" class="mt-4 space-y-3 min-h-[260px]">
+              <div class="text-center py-12 text-xs text-slate-400">点击「同步课纲」中的任意章节即可开始 AI 名师 + AI 考友双角色互动课堂</div>
+            </div>
+            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+              <input id="classroom-qa-input" type="text" placeholder="没听懂？随时向 AI 名师提问（如：这里为什么不计利润？）" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs outline-none focus:border-blue-500" />
+              <button id="btn-classroom-qa" type="button" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shrink-0">提问</button>
+            </div>
+          </div>
+        </div>
+        <div class="lg:col-span-4 space-y-3">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <h3 class="text-sm font-bold mb-3">🗂️ 我的离线课程记录</h3>
+            <div id="lesson-history-list" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-materials" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <h2 class="text-sm font-bold">📤 上传新版电子教材 / 规范 / 历年真题</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">文件直接在你的手机/电脑浏览器本地解析并存入 <b>IndexedDB</b>，不上传第三方服务器、永久 0 元。每年换新版教材只需上传新版并停用旧版。</p>
+            <div><label class="text-xs font-medium">归属考试</label><select id="mat-exam" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"></select></div>
+            <div><label class="text-xs font-medium">归属科目</label><select id="mat-subject" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"></select></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-xs font-medium">教材年份</label><input id="mat-year" type="text" value="2026" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" /></div>
+              <div><label class="text-xs font-medium">资料类型</label><select id="mat-category" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"><option value="官方教材">官方教材</option><option value="国家规范">国家规范/法规</option><option value="历年真题">历年真题</option><option value="浓缩讲义">浓缩讲义/笔记</option></select></div>
+            </div>
+            <div><label class="text-xs font-medium">自定义名称（可选）</label><input id="mat-title" type="text" placeholder="如：2026版工程计价官方教材" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" /></div>
+            <input id="mat-file" type="file" accept=".pdf,.txt,.md,.markdown" class="hidden" />
+            <button id="btn-upload-mat" type="button" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">选择 PDF / TXT / MD 文件并解析入库</button>
+            <div id="mat-progress" class="text-[11px] text-blue-600 hidden"></div>
+          </div>
+        </div>
+        <div class="lg:col-span-7 space-y-3">
+          <h2 class="text-sm font-bold">📚 已入库电子教材与规范（<span id="mat-count">0</span> 份）</h2>
+          <div id="materials-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-case" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">📝 建工实务案例“踩分点”智能批改</h2>
+            <div id="case-preset-btns" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div><label class="text-xs font-medium">案例背景</label><textarea id="case-bg" rows="4" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"></textarea></div>
+          <div class="grid grid-cols-4 gap-2">
+            <div class="col-span-3"><label class="text-xs font-medium">设问</label><input id="case-q" type="text" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" /></div>
+            <div><label class="text-xs font-medium">满分</label><input id="case-points" type="number" value="20" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" /></div>
+          </div>
+          <div><label class="text-xs font-medium">参考踩分点（可选，留空由 AI 按规范拆解）</label><textarea id="case-rubric" rows="3" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"></textarea></div>
+          <div><label class="text-xs font-semibold text-blue-600 dark:text-blue-400">你的作答（分条写明不妥之处+正确做法/计算式）</label><textarea id="case-answer" rows="5" placeholder="例如：&#10;1. 事件①不妥之处：... 正确做法：...&#10;2. 费用计算：..." class="mt-1 w-full rounded-xl border border-blue-400/60 bg-transparent px-3 py-2 text-xs outline-none focus:border-blue-600"></textarea></div>
+          <button id="btn-grade-case" type="button" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">🎯 提交并按国家阅卷标准批改</button>
+        </div>
+        <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <h2 class="text-sm font-bold mb-3">📊 阅卷诊断报告</h2>
+          <div id="case-grade-result" class="text-xs text-slate-500">在左侧作答并提交后，这里将展示预估得分、逐条踩分点命中状态、漏答关键词和高分标准示范。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-practice" class="tab-panel hidden space-y-6">
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm font-bold">⚡ 高频易错客观题自测（完全离线 0 API 费）</h2>
+            <p class="text-xs text-slate-500 mt-0.5">答错自动收录至下方个人错题本</p>
+          </div>
+          <button id="btn-next-quiz" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700">换一题 →</button>
+        </div>
+        <div id="offline-quiz-box" class="space-y-3"></div>
+      </div>
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <h2 class="text-sm font-bold mb-3">📕 我的错题本（<span id="mistake-count">0</span> 题）</h2>
+        <div id="mistake-list" class="space-y-2 text-xs"></div>
+      </div>
+      <div>
+        <h2 class="text-sm font-bold mb-3">🧮 造价 & 监理必背核心公式口诀</h2>
+        <div id="formula-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 overflow-x-auto">
+        <h2 class="text-sm font-bold mb-3">⏱️ 建工法规与合同高频易混“天数”速查表</h2>
+        <table class="w-full text-left text-xs border-collapse">
+          <thead><tr class="border-b border-slate-200 dark:border-slate-700 text-slate-500"><th class="py-2 pr-3">天数</th><th class="py-2 pr-3">适用高频场景</th><th class="py-2 pr-3">科目</th><th class="py-2">记忆口诀</th></tr></thead>
+          <tbody id="days-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md grid grid-cols-5 py-1.5 text-[10px]" id="mobile-nav">
+    <button data-tab="syllabus" class="mob-nav-btn flex flex-col items-center gap-0.5 py-1"><span>📚</span><span>课纲</span></button>
+    <button data-tab="classroom" class="mob-nav-btn flex flex-col items-center gap-0.5 py-1"><span>🎙️</span><span>课堂</span></button>
+    <button data-tab="materials" class="mob-nav-btn flex flex-col items-center gap-0.5 py-1"><span>📄</span><span>教材</span></button>
+    <button data-tab="case" class="mob-nav-btn flex flex-col items-center gap-0.5 py-1"><span>📝</span><span>案例</span></button>
+    <button data-tab="practice" class="mob-nav-btn flex flex-col items-center gap-0.5 py-1"><span>⚡</span><span>刷题</span></button>
+  </nav>
+
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">⚙️ AI 模型配置与手机/电脑数据备份</h3>
+        <button id="btn-close-settings" type="button" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+      </div>
+      <p class="text-[11px] text-slate-500">API Key 仅保存在你自己设备的浏览器本地，不经过任何服务器。推荐申请 <b>智谱 GLM (glm-4-flash 免费)</b> 或 <b>DeepSeek</b>（几元可用很久）。</p>
+      <div class="space-y-3 text-xs">
+        <div><label class="font-medium">模型服务商预设</label><select id="set-provider" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2"></select></div>
+        <div><label class="font-medium">API Base URL</label><input id="set-baseurl" type="text" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2" /></div>
+        <div><label class="font-medium">模型名称 (Model)</label><input id="set-model" type="text" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2" /></div>
+        <div><label class="font-medium">API Key</label><input id="set-apikey" type="password" placeholder="sk-..." class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2" /></div>
+        <button id="btn-save-settings" type="button" class="w-full py-2.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700">保存模型配置</button>
+      </div>
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+        <div class="font-semibold">📱 手机 / 电脑数据同步（教材库 · 课程 · 错题本）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-backup" type="button" class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">导出 JSON 备份</button>
+          <button id="btn-import-backup" type="button" class="py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">导入 JSON 备份</button>
+          <input id="input-import-backup" type="file" accept=".json" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
