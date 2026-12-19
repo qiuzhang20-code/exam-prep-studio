@@ -1,0 +1,16 @@
+{
+  "name": "建工考证智能学习平台（造价·监理）",
+  "short_name": "建工备考",
+  "description": "面向一级造价工程师与监理工程师的0元纯前端多智能体互动学习平台，支持电子教材PDF解析、语音听课、案例踩分批改与高频刷题。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%232563eb'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='64' fill='white'%3E🎓%3C/text%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}
